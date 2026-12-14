@@ -1,8 +1,8 @@
 # Silver Hoof Games fork: keep the `silverhoof` branch on top of upstream main and build
 # designcraft-cli for old Linux hosts (glibc 2.28, Debian 10 shared hosting).
 #
-# - schedule / workflow_dispatch with sync: rebase `silverhoof` onto storytold/designcraft main,
-#   push it, then build. A rebase conflict fails the run (GitHub emails the repo owner).
+# - schedule / workflow_dispatch with sync: merge into `silverhoof` from storytold/designcraft main,
+#   push it, then build. A merge conflict fails the run (GitHub emails the repo owner).
 # - push to `silverhoof`: build only.
 # The binary is published to the rolling release `cli-latest` (asset designcraft-cli-linux-x86_64-glibc2.28).
 name: Silver Hoof CLI (glibc 2.28)
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       sync:
-        description: "Rebase onto upstream main first"
+        description: "Merge upstream main first"
         type: boolean
         default: true
 
@@ -35,13 +35,15 @@ env:
 jobs:
   cli:
     runs-on: ubuntu-24.04
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: silverhoof
           fetch-depth: 0
 
-      - name: Rebase onto upstream main
+      - name: Merge upstream main
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sync)
         run: |
           git config user.name "github-actions[bot]"
@@ -49,10 +51,14 @@ jobs:
           git remote add upstream https://github.com/storytold/designcraft.git
           git fetch --no-tags upstream main
           before=$(git rev-parse HEAD)
-          git rebase upstream/main
+          git merge --no-edit upstream/main
           if [ "$(git rev-parse HEAD)" != "$before" ]; then
-            git push --force-with-lease=silverhoof:"$before" origin HEAD:silverhoof
+            git push origin HEAD:silverhoof
           fi
+
+      - name: Record built revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust
         run: |
@@ -98,19 +104,6 @@ jobs:
           name: designcraft-cli-linux-x86_64-glibc2.28
           path: designcraft-cli-linux-x86_64-glibc2.28*
 
-      - name: Publish rolling release cli-latest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(git rev-parse --short HEAD)
-          notes="designcraft-cli built from silverhoof@$sha for glibc $GLIBC ($(date -u +%F))"
-          if gh release view cli-latest >/dev/null 2>&1; then
-            gh release edit cli-latest --notes "$notes" --target "$(git rev-parse HEAD)"
-          else
-            gh release create cli-latest --prerelease --title "designcraft-cli (glibc $GLIBC)" --notes "$notes" --target "$(git rev-parse HEAD)"
-          fi
-          gh release upload cli-latest designcraft-cli-linux-x86_64-glibc2.28 designcraft-cli-linux-x86_64-glibc2.28.sha256 --clobber
-
   # The browser build for the site's admin (Проекты): same branch, published next to the CLI.
   web:
     needs: cli
@@ -118,7 +111,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: silverhoof
+          ref: ${{ needs.cli.outputs.revision }}
 
       - name: Install Rust (wasm32)
         run: |
@@ -139,7 +132,21 @@ jobs:
           cp dist/release/designcraft-web-*.zip designcraft-web-silverhoof.zip
           sha256sum designcraft-web-silverhoof.zip > designcraft-web-silverhoof.zip.sha256
 
-      - name: Publish to cli-latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: designcraft-cli-linux-x86_64-glibc2.28
+
+      - name: Publish rolling release cli-latest
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload cli-latest designcraft-web-silverhoof.zip designcraft-web-silverhoof.zip.sha256 --clobber
+        run: |
+          sha=$(git rev-parse --short HEAD)
+          notes="Web and CLI built from silverhoof@$sha (CLI glibc $GLIBC, $(date -u +%F))"
+          if gh release view cli-latest >/dev/null 2>&1; then
+            gh release edit cli-latest --notes "$notes" --target "$(git rev-parse HEAD)"
+          else
+            gh release create cli-latest --prerelease --title "designcraft-cli (glibc $GLIBC)" --notes "$notes" --target "$(git rev-parse HEAD)"
+          fi
+          gh release upload cli-latest \
+            designcraft-cli-linux-x86_64-glibc2.28 designcraft-cli-linux-x86_64-glibc2.28.sha256 \
+            designcraft-web-silverhoof.zip designcraft-web-silverhoof.zip.sha256 --clobber
