@@ -45,6 +45,7 @@ mod preflight_worker;
 mod prefs;
 pub mod render_worker;
 mod rtl;
+mod screen_picker;
 mod section_options;
 pub mod separations;
 mod shortcut_import;
@@ -97,8 +98,8 @@ pub use clock::now_ms;
 pub use key_names::{drop_key_name_text, is_key_name};
 pub use services::HostMenu;
 pub use services::{
-    ClipboardChangeFn, ClipboardFn, ClipboardImage, ClipboardImageFn, DownloadFn, Inbox, OpenAsyncFn, PointerFn, ReadFn, Services, WindowFrameFn,
-    WriteFn,
+    ClipboardChangeFn, ClipboardFn, ClipboardImage, ClipboardImageFn, DownloadFn, Inbox, OpenAsyncFn, PointerFn, ReadFn, ScreenCaptureFn, Services,
+    WindowFrameFn, WriteFn,
 };
 pub(crate) use state::second_window_viewport;
 pub use state::{CanvasCache, HiddenPanels, ImportRequest, ImportedFile, PdfExportSettings, Perf, SavedWorkspace, ScreenMode, Shown, UiState, View};
@@ -228,6 +229,8 @@ pub struct DesignApp {
     /// Live preflight: the issues last found for the active document.
     pub(crate) preflight: preflight_worker::State,
     pub canvas_rect: Option<egui::Rect>,
+    /// The Color Picker eyedropper's screen pick: one at a time, ticked and shown once per pass.
+    pub(crate) screen_pick: screen_picker::Picks,
     /// Window › Arrange › Split Window: two views of the document side by side.
     pub split: bool,
     /// Window › Arrange › New Window: the second view in its own window (pane 1).
@@ -312,6 +315,8 @@ pub struct DesignApp {
     /// The desktop host uses our caption controls and window drag/resize regions (Windows).
     pub custom_titlebar: bool,
     pub(crate) window_maximized: bool,
+    /// The main window was checked against its monitor (`fit_window_once`).
+    window_fitted: bool,
     pub(crate) pending_window_commands: Vec<egui::ViewportCommand>,
     /// The host installed a native menu bar (macOS): don't draw menus in the window.
     pub native_menu: bool,
@@ -400,6 +405,8 @@ pub struct DesignApp {
     /// the geometry a test needs to say whether the keyboard landed on the component or beside it.
     pub(crate) framework_opacity_component_stops: Vec<(usize, egui::Rect)>,
     pub(crate) updates_rt: updates_ui::Runtime,
+    /// What the Data Merge panel's last command reported (a refusal or warnings), shown in the panel.
+    pub(crate) data_merge_notice: Option<panels::datamerge::Notice>,
 }
 
 /// The preview a panel opened with `edit.preview`: it stays open while a panel holds it each frame.
