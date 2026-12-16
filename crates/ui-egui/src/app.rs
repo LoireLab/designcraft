@@ -129,6 +129,7 @@ impl DesignApp {
             control_input_frame: Default::default(),
             clipboard_guard_installed: false,
             story_editor: None,
+            spelling_context: None,
             control_rx: None,
             #[cfg(not(target_arch = "wasm32"))]
             agents: None,
@@ -241,7 +242,7 @@ impl DesignApp {
         }
         // Documents opened before the settings were applied (from the command line) have Detect
         // Edges outlines traced under the defaults.
-        self.session.refresh_colour_outlines();
+        self.session.refresh_outlines();
     }
 
     /// Queue and deadline work, run once per app callback.

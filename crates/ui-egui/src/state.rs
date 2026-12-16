@@ -167,7 +167,7 @@ pub struct PdfExportSettings {
     pub mono_above: String,
     /// Output › Color Conversion: `none`, `destination` or `preserveNumbers`.
     pub color_conversion: String,
-    /// Output › Destination: a CMYK profile name; empty = the working CMYK.
+    /// Output › Destination: a CMYK profile name or sRGB's; empty = the working CMYK.
     pub destination: String,
     /// Transparency flattener preset (`""` = none, `high`, `medium`, `low`).
     pub flatten: String,
@@ -303,6 +303,8 @@ pub struct UiState {
     pub pages_selection: Option<PagesSelection>,
     /// The Pages panel's Panel Options.
     pub pages_panel: panels::pages::PanelOptions,
+    /// The Special Characters panel shows a grid of cells, not a list with a description per row.
+    pub special_characters_grid: bool,
     /// Edit › Color Settings (re-applied at start).
     pub color_settings: Option<designcraft_color::cms::ColorSettings>,
     /// ICC files loaded with Edit › Color Settings › Load Profile… (loaded again at start, before
@@ -424,6 +426,14 @@ pub struct UiState {
     pub ref_point: u8,
     /// Align To target (`selection`, `keyObject`, `margins`, `page`, `spread`).
     pub align_to: String,
+    /// Align › Distribute Spacing › Use Spacing: the gap between objects is `spacing`.
+    pub use_spacing: bool,
+    /// Distribute Spacing › Use Spacing's value, in points.
+    pub spacing: f64,
+    /// Align › Distribute Objects › Use Spacing: the chosen edges or centres are `object_spacing` apart.
+    pub use_object_spacing: bool,
+    /// Distribute Objects › Use Spacing's value, in points.
+    pub object_spacing: f64,
     /// Properties > Text Style tab: 0 = Paragraph Styles, 1 = Character Styles.
     pub text_style_tab: u8,
     /// View › Grids & Guides › Lock Guides: ruler guides can't be dragged.
@@ -522,6 +532,7 @@ impl Default for UiState {
             pages_selected_parent: None,
             pages_selection: None,
             pages_panel: Default::default(),
+            special_characters_grid: false,
             color_settings: None,
             color_profiles: Vec::new(),
             proof_colors: false,
@@ -564,6 +575,10 @@ impl Default for UiState {
             new_document_preview: false,
             ref_point: 0,
             align_to: "selection".into(),
+            use_spacing: false,
+            spacing: 0.0,
+            use_object_spacing: false,
+            object_spacing: 0.0,
             text_style_tab: 0,
             guides_locked: false,
             smart_guides: true,
